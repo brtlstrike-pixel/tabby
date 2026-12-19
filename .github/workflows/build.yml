@@ -1,10 +1,14 @@
 name: Build APK
 on: workflow_dispatch
+concurrency:
+  group: build
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,7 +18,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleRelease -Penable-updater=true
+      - run: ./gradlew assembleRelease -Penable-updater=true --console=plain
         env:
           BUILD_NUMBER: ${{ github.run_number }}
       - name: Sign APKs
