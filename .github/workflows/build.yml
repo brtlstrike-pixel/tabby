@@ -14,7 +14,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleRelease
+      - run: ./gradlew assembleRelease -Penable-updater=true
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
       - name: Sign APKs
         env:
           KEY_B64: ${{ secrets.KEY_B64 }}
@@ -32,6 +34,7 @@ jobs:
           ls -lh out
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.${{ github.run_number }}
-          name: Tabby build ${{ github.run_number }}
+          tag_name: v1.0.${{ github.run_number }}
+          name: Tabby 1.0.${{ github.run_number }}
+          body: Tabby build ${{ github.run_number }}
           files: out/*.apk
