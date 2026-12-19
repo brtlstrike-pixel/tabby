@@ -33,6 +33,10 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.key
+import mihon.core.navigation.TabStrip
+import mihon.core.navigation.rememberTabsState
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -255,7 +259,13 @@ class MainActivity : BaseActivity() {
                 )
             }
 
-            val navigator = rememberNavigator(HomeRoute)
+            // Browser-style tabs: every tab keeps its own back stack
+            val tabs = rememberTabsState()
+            tabs.ids.forEach { id ->
+                key(id) { tabs.navigators[id] = rememberNavigator(HomeRoute) }
+            }
+            val navigator = tabs.navigators.getValue(tabs.selectedId)
+            var launchHandled by remember { mutableStateOf(false) }
             val twoPaneStrategy = rememberTwoPaneSettingsSceneStrategy<NavKey>()
             val overlaySheetSceneStrategy = rememberOverlaySheetSceneStrategy<NavKey>()
             val resultEventBus = rememberResultEventBus()
@@ -270,7 +280,8 @@ class MainActivity : BaseActivity() {
                 LaunchedEffect(navigator) {
                     this@MainActivity.navigator = navigator
 
-                    if (isLaunch) {
+                    if (isLaunch && !launchHandled) {
+                        launchHandled = true
                         // Set start screen
                         handleIntentAction(intent, navigator, resultEventBus)
 
@@ -286,6 +297,9 @@ class MainActivity : BaseActivity() {
                         .collectLatest { incognito = it }
                 }
 
+                // Like a browser: back on a tab's first screen closes the tab
+                BackHandler(enabled = tabs.ids.size > 1 && !navigator.canPop) { tabs.close(tabs.selectedId) }
+
                 val scaffoldInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
                 Scaffold(
                     topBar = {
@@ -296,11 +310,13 @@ class MainActivity : BaseActivity() {
                             modifier = Modifier.windowInsetsPadding(scaffoldInsets),
                         )
                     },
+                    bottomBar = { TabStrip(tabs) },
                     contentWindowInsets = scaffoldInsets,
                 ) { contentPadding ->
                     // Consume insets already used by app state banners
                     Box {
                         val slideDistance = rememberSlideDistance()
+                        key(tabs.selectedId) {
                         NavigatorDisplay(
                             navigator = navigator,
                             sceneStrategies = listOf(twoPaneStrategy, overlaySheetSceneStrategy),
@@ -320,6 +336,7 @@ class MainActivity : BaseActivity() {
                                 .padding(contentPadding)
                                 .consumeWindowInsets(contentPadding),
                         )
+                        }
 
                         // Draw navigation bar scrim when needed
                         if (remember { isNavigationBarNeedsScrim() }) {
